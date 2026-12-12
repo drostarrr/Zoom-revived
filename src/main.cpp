@@ -6,7 +6,6 @@
 // closes, however it closes (resume, restart, practice, quit).
 
 #include <Geode/Geode.hpp>
-#include <Geode/modify/PauseLayer.hpp>
 #include <Geode/utils/Keyboard.hpp>
 
 #include <algorithm>
@@ -62,22 +61,12 @@ public:
     bool init() override {
         if (!CCNode::init()) return false;
         this->setID("zoom-controller"_spr);
-
-        this->addEventListener(ScrollWheelEvent(), [this](double x, double y) {
-            return this->onScroll(x, y);
-        });
-        this->addEventListener(MouseInputEvent(), [this](MouseInputData& data) {
-            return this->onMouseButton(data);
-        });
-        this->addEventListener(MouseMoveEvent(), [this](int32_t, int32_t) {
-            return this->onMouseMove();
-        });
-
         this->scheduleUpdate();
         return true;
     }
 
     void onExit() override {
+        s_dragging = false;
         this->restorePlayLayer();
         if (m_hint) {
             m_hint->removeFromParent();
@@ -100,6 +89,9 @@ public:
             this->setMenuVisible(true);
         }
     }
+
+    // Set while any drag is in progress, so mouse movement can be ignored instantly otherwise
+    static inline bool s_dragging = false;
 
     void toggleMenu() {
         if (auto pause = this->getParent()) {
@@ -208,6 +200,7 @@ private:
         m_zoom = m_targetZoom = 1.f;
     }
 
+public:
     bool inputBlocked() {
         return popupOpenAbove(this->getParent());
     }
@@ -242,13 +235,13 @@ private:
         if (data.button == Button::Middle) {
             if (press) {
                 if (this->inputBlocked()) return false;
-                m_dragging = true;
+                m_dragging = s_dragging = true;
                 m_leftDrag = false;
                 m_lastMouse = getMousePos();
                 return true;
             }
             bool was = m_dragging && !m_leftDrag;
-            if (was) m_dragging = false;
+            if (was) m_dragging = s_dragging = false;
             return was;
         }
 
@@ -258,14 +251,14 @@ private:
                 if (!setting<bool>("left-drag-pan") || this->menuVisible() || m_zoom <= 1.f || this->inputBlocked()) {
                     return false;
                 }
-                m_dragging = true;
+                m_dragging = s_dragging = true;
                 m_leftDrag = true;
                 m_lastMouse = getMousePos();
                 return true;
             }
             if (m_leftDrag) {
                 m_leftDrag = false;
-                m_dragging = false;
+                m_dragging = s_dragging = false;
                 return true;
             }
         }
@@ -273,7 +266,10 @@ private:
     }
 
     bool onMouseMove() {
-        if (!m_dragging) return false;
+        if (!m_dragging) {
+            s_dragging = false;
+            return false;
+        }
         auto pos = getMousePos();
         auto delta = pos - m_lastMouse;
         m_lastMouse = pos;
@@ -287,19 +283,43 @@ private:
     }
 };
 
-class $modify(ZoomPauseLayer, PauseLayer) {
-    void customSetup() {
-        PauseLayer::customSetup();
-        this->addChild(ZoomController::create());
+// The controller is only created the first time you actually use zoom while paused,
+// so opening the pause menu costs nothing extra.
+static ZoomController* getController(bool create) {
+    auto pause = findPauseLayer();
+    if (!pause || !PlayLayer::get()) return nullptr;
+    auto controller = pause->getChildByType<ZoomController>(0);
+    if (!controller && create) {
+        controller = ZoomController::create();
+        pause->addChild(controller);
     }
-};
+    return controller;
+}
 
 $on_mod(Loaded) {
+    ScrollWheelEvent().listen([](double x, double y) {
+        auto controller = getController(true);
+        return controller ? controller->onScroll(x, y) : false;
+    }).leak();
+
+    MouseInputEvent().listen([](MouseInputData& data) {
+        using Button = MouseInputData::Button;
+        if (data.button != Button::Middle && data.button != Button::Left) return false;
+        // Middle-click can start a drag on its own; left-click only matters once zoom is in use
+        bool create = data.button == Button::Middle && data.action == MouseInputData::Action::Press;
+        auto controller = getController(create);
+        return controller ? controller->onMouseButton(data) : false;
+    }).leak();
+
+    MouseMoveEvent().listen([](int32_t, int32_t) {
+        if (!ZoomController::s_dragging) return false;
+        auto controller = getController(false);
+        return controller ? controller->onMouseMove() : false;
+    }).leak();
+
     listenForKeybindSettingPresses("toggle-menu", [](Keybind const&, bool down, bool repeat, double) {
         if (!down || repeat) return;
-        auto pause = findPauseLayer();
-        if (!pause) return;
-        if (auto controller = pause->getChildByType<ZoomController>(0)) {
+        if (auto controller = getController(true)) {
             controller->toggleMenu();
         }
     });
