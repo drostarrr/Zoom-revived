@@ -1,0 +1,79 @@
+{
+	"geode": "6.1.0",
+	"gd": {
+		"win": "2.2091",
+		"mac": "2.2091"
+	},
+	"id": "me.zoom-revived",
+	"name": "Zoom Revived",
+	"version": "v1.0.0",
+	"developer": "Me",
+	"description": "Zoom in and move around the level while paused.",
+	"tags": ["enhancement", "utility"],
+	"settings": {
+		"zoom-speed": {
+			"type": "float",
+			"name": "Zoom speed",
+			"description": "How much each scroll step zooms. Higher = faster.",
+			"default": 1.0,
+			"min": 0.1,
+			"max": 5.0,
+			"control": { "slider": true }
+		},
+		"max-zoom": {
+			"type": "float",
+			"name": "Max zoom",
+			"description": "How far you can zoom in (10 = 10x bigger).",
+			"default": 10.0,
+			"min": 2.0,
+			"max": 50.0
+		},
+		"smooth-zoom": {
+			"type": "bool",
+			"name": "Smooth zoom",
+			"description": "Glide between zoom levels instead of jumping.",
+			"default": true
+		},
+		"invert-scroll": {
+			"type": "bool",
+			"name": "Invert scroll",
+			"description": "Scroll down to zoom in instead of up.",
+			"default": false
+		},
+		"toggle-menu": {
+			"type": "keybind",
+			"name": "Show/hide pause menu",
+			"description": "Hides the pause menu so you can see the level clearly, or brings it back.",
+			"default": "Home",
+			"category": "gameplay"
+		},
+		"auto-hide-menu": {
+			"type": "bool",
+			"name": "Hide menu when zooming in",
+			"default": true
+		},
+		"auto-show-menu": {
+			"type": "bool",
+			"name": "Show menu when fully zoomed out",
+			"default": true
+		},
+		"left-drag-pan": {
+			"type": "bool",
+			"name": "Left-click drag to move",
+			"description": "While the menu is hidden, drag with left click to move around (middle-click drag always works).",
+			"default": true
+		},
+		"alt-disables-zoom": {
+			"type": "bool",
+			"name": "Alt disables zoom",
+			"description": "Scrolling while holding Alt won't zoom (for other mods that use Alt+scroll).",
+			"default": true
+		},
+		"show-hint": {
+			"type": "bool",
+			"name": "Show controls hint",
+			"description": "Shows a small line of controls at the bottom while the menu is hidden.",
+			"default": true
+		}
+	}
+}
